@@ -64,6 +64,7 @@ class UserProfileResponse(BaseModel):
     strengths_weaknesses: Dict[str, List[str]]
     current_level: int
     current_module: int
+    preferred_topic: Optional[str] = None
     overall_progress: float
     
     class Config:
@@ -181,3 +182,17 @@ class ChatMessageResponse(BaseModel):
 class ChatHistoryResponse(BaseModel):
     messages: List[ChatMessageResponse]
     total_count: int
+
+# Topic preference schemas
+class TopicOption(BaseModel):
+    topic: str
+    description: str
+    lesson_count: int
+
+class TopicSelectionRequest(BaseModel):
+    preferred_topic: str
+
+class TopicSelectionResponse(BaseModel):
+    success: bool
+    message: str
+    unlocked_lessons: List[Dict[str, Any]]

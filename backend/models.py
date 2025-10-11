@@ -36,6 +36,9 @@ class UserProfile(Base):
     current_level = Column(Integer, default=1)
     current_module = Column(Integer, default=1)
     
+    # Preferred topic chosen after onboarding
+    preferred_topic = Column(String, nullable=True)
+    
     # Overall progress percentage
     overall_progress = Column(Float, default=0.0)
     

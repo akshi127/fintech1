@@ -34,8 +34,28 @@ export default function LessonPage() {
     try {
       const response = await contentAPI.getLesson(level, module, lesson);
       setLessonData(response.data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load lesson:', error);
+
+      // Handle specific error cases
+      if (error.response?.status === 403) {
+        const errorMessage = error.response.data.detail;
+        if (errorMessage.includes('Complete Lesson')) {
+          // Progressive unlocking error - redirect to previous lesson
+          alert(`Please complete Lesson ${lesson - 1} first to unlock Lesson ${lesson}`);
+          router.push(`/lesson/${level}/${module}/${lesson - 1}`);
+          return;
+        } else {
+          // General unlock error
+          alert(errorMessage || 'Lesson not unlocked yet. Complete the onboarding quiz and select your preferred topic first.');
+          router.push('/dashboard');
+          return;
+        }
+      }
+
+      // Other errors
+      alert('Failed to load lesson. Please try again.');
+      router.push(`/learn/${level}/${module}`);
     } finally {
       setLoading(false);
     }
@@ -44,10 +64,18 @@ export default function LessonPage() {
   const handleComplete = async () => {
     setCompleting(true);
     try {
-      await contentAPI.markLessonComplete(level, module, lesson);
+      const response = await contentAPI.markLessonComplete(level, module, lesson);
       setCompleted(true);
+
+      // Check if next lesson was unlocked
+      if (response.data.next_lesson_unlocked) {
+        alert(`Lesson ${lesson} completed! Lesson ${response.data.next_lesson_unlocked} is now unlocked.`);
+      } else {
+        alert(`Lesson ${lesson} completed successfully!`);
+      }
     } catch (error) {
       console.error('Failed to mark lesson complete:', error);
+      alert('Failed to mark lesson as complete. Please try again.');
     } finally {
       setCompleting(false);
     }

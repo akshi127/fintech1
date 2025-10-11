@@ -11,7 +11,8 @@ from models import User, UserProfile, QuizAttempt, UserProgress, Content, ChatMe
 from schemas import (
     UserCreate, UserLogin, Token, UserResponse, QuizSubmission, QuizResult,
     UserProfileResponse, LessonProgress, DashboardStats, LessonContent,
-    ModuleInfo, LevelInfo, ChatMessageRequest, ChatMessageResponse, ChatHistoryResponse
+    ModuleInfo, LevelInfo, ChatMessageRequest, ChatMessageResponse, ChatHistoryResponse,
+    TopicOption, TopicSelectionRequest, TopicSelectionResponse
 )
 from auth import (
     get_password_hash, verify_password, create_access_token,
@@ -199,6 +200,179 @@ def submit_onboarding_quiz(
     )
 
 
+# ==================== Topic Selection Routes ====================
+
+@app.get("/api/topics/available", response_model=List[TopicOption])
+def get_available_topics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get all available topics for user to choose from"""
+    # Get all unique topics from all levels and modules
+    topic_info = {}
+    
+    for level_num, level_data in LEVELS_STRUCTURE.items():
+        for module_num, module_data in level_data["modules"].items():
+            for topic in module_data["topics"]:
+                if topic not in topic_info:
+                    # Count lessons for this topic
+                    lesson_count = sum(
+                        1 for lesson in module_data["lessons"]
+                        if lesson.get("topic") == topic
+                    )
+                    topic_info[topic] = {
+                        "description": module_data["description"],
+                        "lesson_count": lesson_count
+                    }
+    
+    # Convert to list of TopicOption
+    topics = [
+        TopicOption(
+            topic=topic,
+            description=info["description"],
+            lesson_count=info["lesson_count"]
+        )
+        for topic, info in topic_info.items()
+    ]
+    
+    return topics
+
+
+@app.post("/api/topics/select", response_model=TopicSelectionResponse)
+def select_preferred_topic(
+    selection: TopicSelectionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Select preferred topic and unlock ALL Level 1 lessons + chosen topic lessons across all levels"""
+    print(f"\n{'='*60}")
+    print(f"Topic Selection Request from user {current_user.id}")
+    print(f"Selected topic: {selection.preferred_topic}")
+    print(f"{'='*60}")
+    
+    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    
+    if not profile:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    
+    if not profile.onboarding_completed:
+        raise HTTPException(status_code=400, detail="Complete onboarding quiz first")
+    
+    # Validate topic exists
+    all_topics = get_all_topics()
+    if selection.preferred_topic not in all_topics:
+        raise HTTPException(status_code=400, detail="Invalid topic selected")
+    
+    # Update profile with preferred topic
+    profile.preferred_topic = selection.preferred_topic
+    db.commit()
+    print(f"✓ Updated profile with preferred topic")
+    
+    unlocked_lessons = []
+    
+    # STEP 1: Unlock ALL lessons in Level 1 (initial level) - FOUNDATIONAL CONTENT
+    print(f"\n{'='*60}")
+    print(f"STEP 1: Unlocking ALL Level 1 lessons (foundational content)")
+    print(f"{'='*60}")
+    
+    for module_num, module_data in LEVELS_STRUCTURE[1]["modules"].items():
+        print(f"\nModule {module_num}: {module_data['title']}")
+        
+        for lesson_idx, lesson in enumerate(module_data["lessons"], start=1):
+            # Check if progress entry exists
+            progress = db.query(UserProgress).filter(
+                UserProgress.user_id == current_user.id,
+                UserProgress.level == 1,
+                UserProgress.module == module_num,
+                UserProgress.lesson == lesson_idx
+            ).first()
+            
+            # Create progress entry if it doesn't exist (unlocking the lesson)
+            if not progress:
+                progress = UserProgress(
+                    user_id=current_user.id,
+                    level=1,
+                    module=module_num,
+                    lesson=lesson_idx,
+                    completed=False
+                )
+                db.add(progress)
+                print(f"  ✓ Unlocked: {lesson['title']}")
+            else:
+                print(f"  ℹ Already unlocked: {lesson['title']}")
+            
+            unlocked_lessons.append({
+                "level": 1,
+                "module": module_num,
+                "lesson": lesson_idx,
+                "title": lesson["title"],
+                "topic": lesson.get("topic", "")
+            })
+    
+    # STEP 2: Unlock chosen topic lessons in Level 1 only (not across all levels)
+    print(f"\n{'='*60}")
+    print(f"STEP 2: Unlocking '{selection.preferred_topic}' lessons in Level 1 only")
+    print(f"{'='*60}")
+
+    for module_num, module_data in LEVELS_STRUCTURE[1]["modules"].items():
+        if selection.preferred_topic in module_data["topics"]:
+            print(f"  Module {module_num}: {module_data['title']}")
+
+            for lesson_idx, lesson in enumerate(module_data["lessons"], start=1):
+                if lesson.get("topic") == selection.preferred_topic:
+                    # Check if progress entry exists
+                    progress = db.query(UserProgress).filter(
+                        UserProgress.user_id == current_user.id,
+                        UserProgress.level == 1,
+                        UserProgress.module == module_num,
+                        UserProgress.lesson == lesson_idx
+                    ).first()
+
+                    # Create progress entry if it doesn't exist (unlocking the lesson)
+                    if not progress:
+                        progress = UserProgress(
+                            user_id=current_user.id,
+                            level=1,
+                            module=module_num,
+                            lesson=lesson_idx,
+                            completed=False
+                        )
+                        db.add(progress)
+                        print(f"    ✓ Unlocked: {lesson['title']}")
+                    else:
+                        print(f"    ℹ Already unlocked: {lesson['title']}")
+
+                    unlocked_lessons.append({
+                        "level": 1,
+                        "module": module_num,
+                        "lesson": lesson_idx,
+                        "title": lesson["title"],
+                        "topic": lesson["topic"]
+                    })
+    
+    db.commit()
+    
+    # Remove duplicates and count unique lessons
+    unique_lessons = []
+    seen = set()
+    for lesson in unlocked_lessons:
+        lesson_key = (lesson["level"], lesson["module"], lesson["lesson"])
+        if lesson_key not in seen:
+            seen.add(lesson_key)
+            unique_lessons.append(lesson)
+
+    print(f"\n{'='*60}")
+    print(f"Total unique lessons unlocked: {len(unique_lessons)}")
+    print(f"  - Level 1 (foundational content): {len(unique_lessons)}")
+    print(f"{'='*60}\n")
+    
+    return TopicSelectionResponse(
+        success=True,
+        message=f"Successfully selected {selection.preferred_topic}. {len(unique_lessons)} lessons unlocked!",
+        unlocked_lessons=unique_lessons
+    )
+
+
 # ==================== Profile Routes ====================
 
 @app.get("/api/profile", response_model=UserProfileResponse)
@@ -222,31 +396,34 @@ def get_all_levels(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get all levels with unlock status"""
+    """Get all levels with unlock status based on UserProgress entries"""
     profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
     
     levels_info = []
     
     for level_num, level_data in LEVELS_STRUCTURE.items():
-        # Check if level is unlocked
-        level_unlocked = level_num <= profile.current_level
-        
         modules_info = []
+        
         for module_num, module_data in level_data["modules"].items():
-            # Check module unlock status
-            module_unlocked = (
-                level_num < profile.current_level or
-                (level_num == profile.current_level and module_num <= profile.current_module)
-            )
-            
-            # Calculate module progress
             total_lessons = len(module_data["lessons"])
+            
+            # Count unlocked lessons (any UserProgress entry for this module)
+            unlocked_lessons = db.query(UserProgress).filter(
+                UserProgress.user_id == current_user.id,
+                UserProgress.level == level_num,
+                UserProgress.module == module_num
+            ).count()
+            
+            # Count completed lessons
             completed_lessons = db.query(UserProgress).filter(
                 UserProgress.user_id == current_user.id,
                 UserProgress.level == level_num,
                 UserProgress.module == module_num,
                 UserProgress.completed == True
             ).count()
+            
+            # Module is unlocked if at least one lesson is unlocked
+            module_unlocked = unlocked_lessons > 0
             
             progress_pct = (completed_lessons / total_lessons * 100) if total_lessons > 0 else 0
             module_completed = completed_lessons == total_lessons
@@ -261,6 +438,9 @@ def get_all_levels(
                 completed=module_completed,
                 progress_percentage=progress_pct
             ))
+        
+        # Level is unlocked if at least one module is unlocked
+        level_unlocked = any(m.unlocked for m in modules_info)
         
         # Calculate level progress
         total_modules = len(level_data["modules"])
@@ -288,32 +468,105 @@ def get_lesson_content(
     db: Session = Depends(get_db)
 ):
     """Get specific lesson content with enhanced multimedia resources"""
-    # Verify access
-    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
-    
-    if level > profile.current_level or (level == profile.current_level and module > profile.current_module):
-        raise HTTPException(status_code=403, detail="Lesson not unlocked yet")
-    
-    # Get lesson from content structure
+    print(f"\n{'='*60}")
+    print(f"Lesson Access Request: L{level} M{module} L{lesson} - User {current_user.id}")
+    print(f"{'='*60}")
+
+    # Get lesson from content structure first
     try:
         level_data = LEVELS_STRUCTURE[level]
         module_data = level_data["modules"][module]
         lesson_data = module_data["lessons"][lesson - 1]  # 0-indexed
-        
-        # Generate enhanced content for ALL lessons
-        enhanced_content = generate_enhanced_content(
-            level=level,
-            module=module,
-            lesson=lesson,
-            title=lesson_data["title"],
-            topic=lesson_data["topic"],
-            difficulty=lesson_data["difficulty"],
-            base_content=lesson_data["content"]
-        )
-        
-        return LessonContent(**enhanced_content)
     except (KeyError, IndexError):
         raise HTTPException(status_code=404, detail="Lesson not found")
+
+    # Check if lesson is unlocked by looking for UserProgress entry
+    progress = db.query(UserProgress).filter(
+        UserProgress.user_id == current_user.id,
+        UserProgress.level == level,
+        UserProgress.module == module,
+        UserProgress.lesson == lesson
+    ).first()
+
+    if not progress:
+        # Lesson not unlocked yet - check if we should unlock it progressively
+        print(f"❌ Lesson L{level} M{module} L{lesson} not found in UserProgress")
+
+        # Check if any lesson in this module is unlocked (progressive unlocking)
+        any_unlocked_in_module = db.query(UserProgress).filter(
+            UserProgress.user_id == current_user.id,
+            UserProgress.level == level,
+            UserProgress.module == module
+        ).count() > 0
+
+        if any_unlocked_in_module:
+            # Check if the previous lesson is completed (for progressive unlocking)
+            if lesson > 1:
+                prev_lesson_progress = db.query(UserProgress).filter(
+                    UserProgress.user_id == current_user.id,
+                    UserProgress.level == level,
+                    UserProgress.module == module,
+                    UserProgress.lesson == lesson - 1
+                ).first()
+
+                if not prev_lesson_progress or not prev_lesson_progress.completed:
+                    print(f"❌ Previous lesson L{lesson-1} not completed - cannot unlock L{lesson}")
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Complete Lesson {lesson-1} first to unlock Lesson {lesson}"
+                    )
+
+            # Unlock this lesson since previous one is completed
+            print(f"✅ Progressively unlocking Lesson {lesson}")
+            new_progress = UserProgress(
+                user_id=current_user.id,
+                level=level,
+                module=module,
+                lesson=lesson,
+                completed=False
+            )
+            db.add(new_progress)
+            db.commit()
+            progress = new_progress
+        else:
+            # No lessons unlocked in this module - check if this is the first lesson
+            if lesson == 1:
+                # First lesson should be unlocked if module is unlocked
+                print(f"✅ Unlocking first lesson in module")
+                new_progress = UserProgress(
+                    user_id=current_user.id,
+                    level=level,
+                    module=module,
+                    lesson=lesson,
+                    completed=False
+                )
+                db.add(new_progress)
+                db.commit()
+                progress = new_progress
+            else:
+                print(f"❌ Module not unlocked - cannot access lesson {lesson}")
+                raise HTTPException(
+                    status_code=403,
+                    detail="Module not unlocked yet. Complete the onboarding quiz and select your preferred topic first."
+                )
+
+    print(f"✅ Lesson access granted for L{level} M{module} L{lesson}")
+    print(f"Lesson status: {'Completed' if progress.completed else 'Not completed'}")
+
+    # Generate enhanced content for ALL lessons
+    enhanced_content = generate_enhanced_content(
+        level=level,
+        module=module,
+        lesson=lesson,
+        title=lesson_data["title"],
+        topic=lesson_data["topic"],
+        difficulty=lesson_data["difficulty"],
+        base_content=lesson_data["content"]
+    )
+
+    print(f"{'='*60}\n")
+
+    return LessonContent(**enhanced_content)
 
 
 @app.post("/api/lessons/{level}/{module}/{lesson}/complete")
@@ -324,7 +577,11 @@ def mark_lesson_complete(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Mark a lesson as completed"""
+    """Mark a lesson as completed and unlock next lesson"""
+    print(f"\n{'='*60}")
+    print(f"Lesson Completion: L{level} M{module} L{lesson} - User {current_user.id}")
+    print(f"{'='*60}")
+
     # Check if progress record exists
     progress = db.query(UserProgress).filter(
         UserProgress.user_id == current_user.id,
@@ -332,10 +589,11 @@ def mark_lesson_complete(
         UserProgress.module == module,
         UserProgress.lesson == lesson
     ).first()
-    
+
     if progress:
         progress.completed = True
         progress.completion_date = datetime.utcnow()
+        print(f"✅ Marked existing lesson as completed")
     else:
         progress = UserProgress(
             user_id=current_user.id,
@@ -346,10 +604,50 @@ def mark_lesson_complete(
             completion_date=datetime.utcnow()
         )
         db.add(progress)
-    
+        print(f"✅ Created and marked lesson as completed")
+
+    # Unlock next lesson in the module (progressive unlocking)
+    next_lesson = lesson + 1
+
+    # Check if there's a next lesson in this module
+    try:
+        level_data = LEVELS_STRUCTURE[level]
+        module_data = level_data["modules"][module]
+        total_lessons = len(module_data["lessons"])
+
+        if next_lesson <= total_lessons:
+            # Check if next lesson is already unlocked
+            next_progress = db.query(UserProgress).filter(
+                UserProgress.user_id == current_user.id,
+                UserProgress.level == level,
+                UserProgress.module == module,
+                UserProgress.lesson == next_lesson
+            ).first()
+
+            if not next_progress:
+                # Unlock next lesson
+                next_lesson_progress = UserProgress(
+                    user_id=current_user.id,
+                    level=level,
+                    module=module,
+                    lesson=next_lesson,
+                    completed=False
+                )
+                db.add(next_lesson_progress)
+                print(f"✅ Unlocked next lesson: L{level} M{module} L{next_lesson}")
+            else:
+                print(f"ℹ Next lesson L{level} M{module} L{next_lesson} already unlocked")
+        else:
+            print(f"ℹ No next lesson - reached end of module (Lesson {lesson} was the last)")
+
+    except (KeyError, IndexError):
+        print(f"⚠️ Could not check for next lesson - module/lesson not found")
+
     db.commit()
-    
-    return {"message": "Lesson marked as complete"}
+
+    print(f"{'='*60}\n")
+
+    return {"message": "Lesson marked as complete", "next_lesson_unlocked": next_lesson if next_lesson <= total_lessons else None}
 
 
 # ==================== Module Quiz Routes ====================

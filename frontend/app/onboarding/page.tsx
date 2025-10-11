@@ -23,14 +23,27 @@ export default function OnboardingPage() {
       // Check if already completed onboarding
       const profileResponse = await profileAPI.getProfile();
       if (profileResponse.data.onboarding_completed) {
-        router.push('/dashboard');
+        // If topic already selected, go to dashboard, otherwise go to topic selection
+        if (profileResponse.data.preferred_topic) {
+          router.push('/dashboard');
+        } else {
+          router.push('/topic-selection');
+        }
         return;
       }
 
       const response = await quizAPI.getOnboardingQuiz();
       setQuestions(response.data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load quiz:', error);
+      
+      // Check if authentication error
+      if (error.response?.status === 401) {
+        alert('Please log in to access the onboarding quiz');
+        router.push('/login');
+      } else {
+        alert('Failed to load quiz. Please try again or contact support.');
+      }
     } finally {
       setLoading(false);
     }
@@ -87,6 +100,25 @@ export default function OnboardingPage() {
 
   if (result) {
     return <ResultScreen result={result} router={router} />;
+  }
+
+  // Check if questions are loaded
+  if (!questions || questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+        <div className="text-center">
+          <AlertCircle className="h-12 w-12 text-red-600 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">No Questions Available</h2>
+          <p className="text-gray-600 mb-4">Unable to load the onboarding quiz.</p>
+          <button
+            onClick={() => router.push('/dashboard')}
+            className="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+          >
+            Go to Dashboard
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const question = questions[currentQuestion];
@@ -273,10 +305,10 @@ function ResultScreen({ result, router }: any) {
           </div>
 
           <button
-            onClick={() => router.push('/dashboard')}
+            onClick={() => router.push('/topic-selection')}
             className="px-8 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-semibold shadow-md hover:shadow-lg"
           >
-            Start Learning →
+            Choose Your Topic →
           </button>
         </div>
       </div>

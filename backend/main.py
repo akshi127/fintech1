@@ -32,7 +32,7 @@ app = FastAPI(title="FinTech Adaptive Learning Platform", version="1.0.0")
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001"],
+    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://127.0.0.1:3000", "http://127.0.0.1:3001"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -391,12 +391,18 @@ def get_user_profile(
 
 # ==================== Content Routes ====================
 
+@app.get("/api/resources/common", response_model=Dict[str, List])
+def get_common_resources_endpoint():
+    """Get common resources (articles and books) shared across all lessons"""
+    from real_content import get_common_resources
+    return get_common_resources()
+
+
 @app.get("/api/levels", response_model=List[LevelInfo])
 def get_all_levels(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get all levels with unlock status based on UserProgress entries"""
     profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
     
     levels_info = []
@@ -414,16 +420,27 @@ def get_all_levels(
                 UserProgress.module == module_num
             ).count()
             
-            # Count completed lessons
-            completed_lessons = db.query(UserProgress).filter(
+            # Count completed lessons (distinct to avoid duplicate progress rows)
+            completed_lessons = db.query(UserProgress.lesson).filter(
                 UserProgress.user_id == current_user.id,
                 UserProgress.level == level_num,
                 UserProgress.module == module_num,
                 UserProgress.completed == True
-            ).count()
+            ).distinct().count()
             
-            # Module is unlocked if at least one lesson is unlocked
-            module_unlocked = unlocked_lessons > 0
+            # Module is unlocked if at least one lesson is unlocked OR profile progressed here
+            profile_unlocked = bool(
+                profile
+                and (
+                    level_num < profile.current_level
+                    or (
+                        level_num == profile.current_level
+                        and module_num <= profile.current_module
+                        and (profile.current_level > 1 or profile.current_module > 1)
+                    )
+                )
+            )
+            module_unlocked = unlocked_lessons > 0 or profile_unlocked
             
             progress_pct = (completed_lessons / total_lessons * 100) if total_lessons > 0 else 0
             module_completed = completed_lessons == total_lessons
@@ -673,22 +690,25 @@ def get_module_quiz_questions(
     
     # Verify all lessons in module are completed (for first attempt)
     # For retries, allow if they failed
-    if attempt_number == 1 or (last_attempt and last_attempt.passed):
+    try:
         module_data = LEVELS_STRUCTURE[level]["modules"][module]
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Module not found")
+
+    if attempt_number == 1 or (last_attempt and last_attempt.passed):
         total_lessons = len(module_data["lessons"])
         
-        completed_lessons = db.query(UserProgress).filter(
+        completed_lessons = db.query(UserProgress.lesson).filter(
             UserProgress.user_id == current_user.id,
             UserProgress.level == level,
             UserProgress.module == module,
             UserProgress.completed == True
-        ).count()
+        ).distinct().count()
         
         if completed_lessons < total_lessons:
             raise HTTPException(status_code=403, detail="Complete all lessons before taking the quiz")
     
     # Get quiz questions - Use ALL available questions for the module
-    module_data = LEVELS_STRUCTURE[level]["modules"][module]
     questions = get_module_quiz(level, module, count=20)
     
     # If no specific questions, generate from onboarding pool based on topics
@@ -705,13 +725,13 @@ def get_module_quiz_questions(
             # Fallback: use first 20 from onboarding quiz
             questions = all_questions[:20]
     
-    # Remove correct answers and return with attempt info
+    # Remove correct answers and return with stable question IDs and attempt info
     safe_questions = [
         {
-            "id": idx + 1,
+            "id": q.get("id", idx + 1),
             "question_text": q["question_text"],
             "options": q["options"],
-            "topic": q.get("topic", "General"),
+            "topic": q.get("topic") or "General",
             "difficulty": q.get("difficulty", "medium")
         }
         for idx, q in enumerate(questions)
@@ -800,16 +820,39 @@ def submit_module_quiz(
     if passed:
         # Unlock next module or level
         total_modules = len(LEVELS_STRUCTURE[level]["modules"])
+        next_level, next_module = None, None
         
         if module < total_modules:
             # Unlock next module in same level
+            next_level, next_module = level, module + 1
             if profile.current_level == level and profile.current_module == module:
                 profile.current_module = module + 1
         else:
             # Completed all modules in level, unlock next level
+            next_level, next_module = level + 1, 1
             if profile.current_level == level:
                 profile.current_level = level + 1
                 profile.current_module = 1
+
+        # Create initial UserProgress entry so the next module/level is unlocked in /api/levels
+        if (
+            next_level in LEVELS_STRUCTURE
+            and next_module in LEVELS_STRUCTURE[next_level]["modules"]
+        ):
+            existing_next = db.query(UserProgress).filter(
+                UserProgress.user_id == current_user.id,
+                UserProgress.level == next_level,
+                UserProgress.module == next_module,
+                UserProgress.lesson == 1
+            ).first()
+            if not existing_next:
+                db.add(UserProgress(
+                    user_id=current_user.id,
+                    level=next_level,
+                    module=next_module,
+                    lesson=1,
+                    completed=False
+                ))
         
         # Update topic scores
         topic_scores = profile.topic_scores or {}

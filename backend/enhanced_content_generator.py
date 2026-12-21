@@ -209,29 +209,28 @@ def generate_enhanced_content(level, module, lesson, title, topic, difficulty, b
     
     # Books - Only include if free/accessible soft copy is available
     books = [
-        {
-            "title": "Mastering Bitcoin: Programming the Open Blockchain",
-            "author": "Andreas M. Antonopoulos",
-            "description": "Comprehensive guide to Bitcoin and blockchain technology, available free online",
-            "download_url": "https://github.com/bitcoinbook/bitcoinbook",
-            "preview_url": "https://www.oreilly.com/library/view/mastering-bitcoin/9781491902639/",
-            "isbn": "978-1491954386"
-        },
-        {
-            "title": "The Basics of Bitcoins and Blockchains",
-            "author": "Antony Lewis",
-            "description": "Introduction to cryptocurrencies and blockchain, with free chapters available",
-            "preview_url": "https://www.google.com/books/edition/The_Basics_of_Bitcoins_and_Blockchains/pGaBDwAAQBAJ",
-            "isbn": "978-1633538009"
-        },
-        {
-            "title": "FinTech in a Flash: Financial Technology Made Easy",
-            "author": "Agustin Rubini",
-            "description": "Quick guide to understanding FinTech concepts and applications",
-            "preview_url": "https://www.google.com/books/edition/Fintech_in_a_Flash/8qYzDwAAQBAJ",
-            "isbn": "978-1547417513"
-        }
-    ]
+    {
+        "title": "Mastering Bitcoin: Programming the Open Blockchain",
+        "author": "Andreas M. Antonopoulos",
+        "description": "Comprehensive guide to Bitcoin and blockchain technology.",
+        "download_url": "https://ia800300.us.archive.org/32/items/mastering-bitcoin/Mastering_Bitcoin.pdf",
+        "isbn": "978-1491954386"
+    },
+    {
+        "title": "Bitcoin and Cryptocurrency Technologies",
+        "author": "Arvind Narayanan, Joseph Bonneau, et al.",
+        "description": "Free online textbook from Princeton University.",
+        "download_url": "https://www.cse.iitk.ac.in/users/sbaswana/bitcoin.pdf",
+        "isbn": "978-0691171692"
+    },
+    {
+        "title": "The Internet of Money (Volume 1)",
+        "author": "Andreas M. Antonopoulos",
+        "description": "Collection of talks about Bitcoin and blockchain.",
+        "download_url": "https://theinternetofmoney.info/wp-content/uploads/2016/06/the-internet-of-money-sample.pdf",
+        "isbn": "978-1537000459"
+    }
+]
     
     # Generate 4 pages of content
     content_pages = [
@@ -347,6 +346,5 @@ Continuous learning, adaptability, and understanding of both technology and fina
         "videos": default_videos,
         "articles": articles,
         "books": books,
-        "topic": topic,
-        "difficulty": difficulty
+        "topic": topic
     }

@@ -3,14 +3,10 @@ Real, verified content only - No fake links
 Only includes resources that are 100% accessible
 """
 
-def generate_enhanced_content(level, module, lesson, title, topic, difficulty, base_content):
+def get_common_resources():
     """
-    Generate enhanced content with ONLY real, working resources
+    Get common resources (articles and books) that are shared across all lessons
     """
-    
-    # Videos section removed as per user request
-    videos = []
-    
     # REAL articles - Direct PDF links that work
     articles = [
         {
@@ -35,25 +31,31 @@ def generate_enhanced_content(level, module, lesson, title, topic, difficulty, b
             "summary": "IMF discussion on FinTech's impact on financial services and regulation."
         }
     ]
-    
+
     # REAL books - Only those with actual free downloads
     books = [
         {
-            "title": "Mastering Bitcoin",
-            "author": "Andreas M. Antonopoulos",
-            "description": "Comprehensive guide to Bitcoin and blockchain. Completely free on GitHub.",
-            "download_url": "https://github.com/bitcoinbook/bitcoinbook",
-            "isbn": "978-1491954386"
-        },
-        {
-            "title": "Bitcoin and Cryptocurrency Technologies",
-            "author": "Arvind Narayanan et al.",
-            "description": "Free online textbook from Princeton University.",
-            "download_url": "https://bitcoinbook.cs.princeton.edu/",
-            "isbn": "978-0691171692"
+            "title": "Financial Engineering and Computation",
+            "author": "Yuh-Dauh Lyuu",
+            "description": "Comprehensive guide to financial engineering principles, mathematics, and algorithms.",
+            "download_url": "https://ia600600.us.archive.org/7/items/mathematics_202103/Financial%20Engineering%20And%20Computation%20Principles%2C%20Mathematics%2C%20And%20Algorithms.pdf",
+            "isbn": "978-0521158059"
         }
     ]
-    
+
+    return {
+        "articles": articles,
+        "books": books
+    }
+
+def generate_enhanced_content(level, module, lesson, title, topic, difficulty, base_content):
+    """
+    Generate enhanced content with ONLY real, working resources
+    """
+
+    # Videos section removed as per user request
+    videos = []
+
     # 4 pages of content
     content_pages = [
         {
@@ -147,7 +149,9 @@ Continuous learning, adaptability, and understanding of both technology and fina
             ]
         }
     ]
-    
+
+    common_resources = get_common_resources()
+
     return {
         "id": lesson,
         "level": level,
@@ -158,8 +162,9 @@ Continuous learning, adaptability, and understanding of both technology and fina
         "content_body": base_content,
         "content_pages": content_pages,
         "videos": videos,
-        "articles": articles,
-        "books": books,
+        "articles": common_resources["articles"],  # Top-level for easy access
+        "books": common_resources["books"],        # Top-level for easy access
         "topic": topic,
-        "difficulty": difficulty
+        "difficulty": difficulty,
+        "common_resources": common_resources       # Complete structure for advanced usage
     }

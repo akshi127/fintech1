@@ -34,9 +34,8 @@ export default function ModuleQuizPage() {
 
   const loadQuiz = async () => {
     try {
-      const response = await quizAPI.getModuleQuiz(level, module);
-      const data = response.data;
-      
+      const data = await quizAPI.getModuleQuiz(level, module);
+
       // Handle both old and new response formats
       if (data.questions) {
         setQuestions(data.questions);
@@ -50,9 +49,9 @@ export default function ModuleQuizPage() {
         setQuestions(data);
         setQuizInfo({ attemptNumber: 1, isRetry: false });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load quiz:', error);
-      alert('Failed to load quiz. Please complete all lessons first.');
+      alert(error?.message || 'Failed to load quiz. Please try again.');
       router.push(`/learn/${level}/${module}`);
     } finally {
       setLoading(false);
@@ -60,7 +59,9 @@ export default function ModuleQuizPage() {
   };
 
   const handleAnswerSelect = (answer: string) => {
-    setAnswers({ ...answers, [questions[currentQuestion].id]: answer });
+    if (question?.id) {
+      setAnswers({ ...answers, [question.id]: answer });
+    }
   };
 
   const handleNext = () => {
@@ -79,13 +80,15 @@ export default function ModuleQuizPage() {
     setSubmitting(true);
 
     try {
-      const formattedAnswers = questions.map((q) => ({
-        question_id: q.id,
-        selected_answer: answers[q.id] || '',
-      }));
+      const formattedAnswers = questions
+        .filter(q => q?.id) // Filter out any undefined questions
+        .map((q) => ({
+          question_id: q.id,
+          selected_answer: answers[q.id] || '',
+        }));
 
       const response = await quizAPI.submitModuleQuiz(level, module, formattedAnswers);
-      setResult(response.data);
+      setResult(response);
     } catch (error) {
       console.error('Failed to submit quiz:', error);
       alert('Failed to submit quiz. Please try again.');
@@ -113,7 +116,19 @@ export default function ModuleQuizPage() {
   }
 
   const question = questions[currentQuestion];
-  const progress = ((currentQuestion + 1) / questions.length) * 100;
+  const progress = questions.length > 0 ? ((currentQuestion + 1) / questions.length) * 100 : 0;
+
+  // Safety check - ensure question exists before rendering
+  if (!question) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="h-8 w-8 text-primary-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading question...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -173,12 +188,12 @@ export default function ModuleQuizPage() {
           </div>
 
           {/* Question */}
-          <h2 className="text-2xl font-bold text-gray-900 mb-6">{question.question_text}</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">{question?.question_text || 'Loading...'}</h2>
 
           {/* Options */}
           <div className="space-y-3">
-            {question.options.map((option: string, idx: number) => {
-              const isSelected = answers[question.id] === option;
+            {(question?.options || []).map((option: string, idx: number) => {
+              const isSelected = answers[question?.id] === option;
               return (
                 <button
                   key={idx}

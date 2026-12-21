@@ -127,6 +127,7 @@ class LessonContent(BaseModel):
     books: Optional[List[BookResource]] = None
     topic: str
     difficulty: str
+    common_resources: Optional[Dict[str, List]] = None
     
     class Config:
         from_attributes = True

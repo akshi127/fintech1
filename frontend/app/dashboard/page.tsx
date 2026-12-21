@@ -37,9 +37,9 @@ export default function DashboardPage() {
         authAPI.getCurrentUser(),
       ]);
 
-      setStats(statsRes.data);
-      setLevels(levelsRes.data);
-      setUser(userRes.data);
+      setStats(statsRes);
+      setLevels(levelsRes);
+      setUser(userRes);
     } catch (error) {
       console.error('Failed to load dashboard:', error);
       router.push('/login');
@@ -93,25 +93,25 @@ export default function DashboardPage() {
           <StatCard
             icon={<Target className="h-6 w-6" />}
             title="Current Level"
-            value={`Level ${stats.current_level}`}
+            value={`Level ${stats?.current_level || 1}`}
             color="blue"
           />
           <StatCard
             icon={<BookOpen className="h-6 w-6" />}
             title="Lessons Completed"
-            value={stats.total_lessons_completed}
+            value={stats?.total_lessons_completed || 0}
             color="green"
           />
           <StatCard
             icon={<Award className="h-6 w-6" />}
             title="Quizzes Taken"
-            value={stats.total_quizzes_taken}
+            value={stats?.total_quizzes_taken || 0}
             color="purple"
           />
           <StatCard
             icon={<BarChart3 className="h-6 w-6" />}
             title="Overall Progress"
-            value={formatPercentage(stats.overall_progress)}
+            value={formatPercentage(stats?.overall_progress || 0)}
             color="orange"
           />
         </div>
@@ -125,13 +125,13 @@ export default function DashboardPage() {
               <div className="mb-2 flex justify-between text-sm">
                 <span className="text-gray-600">Overall Progress</span>
                 <span className="font-semibold text-primary-600">
-                  {formatPercentage(stats.overall_progress)}
+                  {formatPercentage(stats?.overall_progress || 0)}
                 </span>
               </div>
               <div className="h-4 bg-gray-200 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-primary-500 to-purple-500 transition-all duration-500"
-                  style={{ width: `${stats.overall_progress}%` }}
+                  style={{ width: `${stats?.overall_progress || 0}%` }}
                 />
               </div>
             </div>
@@ -142,21 +142,25 @@ export default function DashboardPage() {
                 <TrendingUp className="h-6 w-6" />
                 AI Insights
               </h2>
-              <p className="text-white/90">{stats.ai_insights}</p>
+              <p className="text-white/90">{stats?.ai_insights || 'No insights available'}</p>
             </div>
 
             {/* Levels and Modules */}
             <div className="bg-white rounded-xl shadow-md p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Learning Levels</h2>
               <div className="space-y-6">
-                {levels.map((level) => (
-                  <LevelCard key={level.level} level={level} router={router} />
-                ))}
+                {levels.length > 0 ? (
+                  levels.map((level) => (
+                    <LevelCard key={level.level} level={level} router={router} />
+                  ))
+                ) : (
+                  <p className="text-gray-500 text-center py-8">No levels available</p>
+                )}
               </div>
             </div>
 
             {/* Recent Quiz Scores */}
-            {stats.recent_quiz_scores.length > 0 && (
+            {stats?.recent_quiz_scores && stats.recent_quiz_scores.length > 0 && (
               <div className="bg-white rounded-xl shadow-md p-6">
                 <h2 className="text-xl font-bold text-gray-900 mb-4">Recent Quiz Scores</h2>
                 <div className="space-y-3">

@@ -219,6 +219,7 @@ MODULE_QUIZ_POOLS = {
     # Level 1, Module 1
     (1, 1): [
         {
+            "id": 101,
             "question_text": "When did the FinTech revolution begin to accelerate?",
             "options": ["1950s with credit cards", "1990s with internet banking", "2000s with mobile technology", "2010s with blockchain"],
             "correct_answer": "2000s with mobile technology",
@@ -227,6 +228,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "The modern FinTech revolution accelerated in the 2000s with mobile technology and smartphones."
         },
         {
+            "id": 102,
             "question_text": "What is a key advantage of FinTech over traditional finance?",
             "options": ["More physical branches", "24/7 accessibility", "Higher fees", "Slower processing"],
             "correct_answer": "24/7 accessibility",
@@ -235,6 +237,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "FinTech offers 24/7 accessibility, unlike traditional banking with limited hours."
         },
         {
+            "id": 103,
             "question_text": "Which is NOT a FinTech domain?",
             "options": ["InsurTech", "RegTech", "Traditional Retail", "WealthTech"],
             "correct_answer": "Traditional Retail",
@@ -243,6 +246,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "Traditional retail is not a FinTech domain; the others are technology-driven financial sectors."
         },
         {
+            "id": 104,
             "question_text": "What is a major risk of FinTech adoption?",
             "options": ["Too much innovation", "Cybersecurity threats", "Lower costs", "Better user experience"],
             "correct_answer": "Cybersecurity threats",
@@ -251,6 +255,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "Cybersecurity threats are a significant risk as FinTech systems handle sensitive financial data."
         },
         {
+            "id": 105,
             "question_text": "Who are the key stakeholders in the FinTech ecosystem?",
             "options": ["Only startups", "Only banks", "Startups, banks, regulators, customers, and investors", "Only technology companies"],
             "correct_answer": "Startups, banks, regulators, customers, and investors",
@@ -262,6 +267,7 @@ MODULE_QUIZ_POOLS = {
     # Level 1, Module 2
     (1, 2): [
         {
+            "id": 201,
             "question_text": "What is the main benefit of digital payments?",
             "options": ["Physical cash handling", "Convenience and speed", "Higher transaction costs", "Limited accessibility"],
             "correct_answer": "Convenience and speed",
@@ -270,6 +276,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "Digital payments offer convenience and speed compared to traditional payment methods."
         },
         {
+            "id": 202,
             "question_text": "Which company pioneered mobile wallets in India?",
             "options": ["Google Pay", "PhonePe", "Paytm", "Amazon Pay"],
             "correct_answer": "Paytm",
@@ -278,6 +285,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "Paytm was one of the first to popularize mobile wallets in India."
         },
         {
+            "id": 203,
             "question_text": "What does 2FA stand for in payment security?",
             "options": ["Two-Factor Authentication", "Two-File Authorization", "Twice-Fast Access", "Two-Form Application"],
             "correct_answer": "Two-Factor Authentication",
@@ -286,6 +294,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "2FA (Two-Factor Authentication) adds an extra layer of security to transactions."
         },
         {
+            "id": 204,
             "question_text": "What is a payment gateway?",
             "options": ["A physical gate at banks", "A service that processes online payments", "A type of wallet", "A banking regulation"],
             "correct_answer": "A service that processes online payments",
@@ -294,6 +303,7 @@ MODULE_QUIZ_POOLS = {
             "explanation": "Payment gateways facilitate secure online transactions between customers and merchants."
         },
         {
+            "id": 205,
             "question_text": "What is a CBDC?",
             "options": ["Central Bank Digital Currency", "Commercial Bank Digital Credit", "Crypto-Based Digital Coin", "Central Bitcoin Digital Currency"],
             "correct_answer": "Central Bank Digital Currency",

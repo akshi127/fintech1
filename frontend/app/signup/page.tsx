@@ -43,11 +43,12 @@ export default function SignupPage() {
 
       // Auto login
       const loginResponse = await authAPI.login(formData.email, formData.password);
-      localStorage.setItem('token', loginResponse.data.access_token);
+      localStorage.setItem('token', loginResponse.access_token);
 
       // Redirect to onboarding intro page
       router.push('/onboarding/intro');
     } catch (err: any) {
+      console.error('Signup error:', err);
       setError(err.response?.data?.detail || 'Signup failed. Please try again.');
     } finally {
       setLoading(false);

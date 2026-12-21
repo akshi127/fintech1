@@ -51,13 +51,13 @@ export default function TopicSelectionPage() {
     try {
       // Check if already selected a topic
       const profileResponse = await profileAPI.getProfile();
-      if (profileResponse.data.preferred_topic) {
+      if (profileResponse.preferred_topic) {
         router.push('/dashboard');
         return;
       }
 
       const response = await topicAPI.getAvailableTopics();
-      setTopics(response.data);
+      setTopics(response);
     } catch (error) {
       console.error('Failed to load topics:', error);
     } finally {

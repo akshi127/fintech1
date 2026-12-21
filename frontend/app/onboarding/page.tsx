@@ -20,11 +20,18 @@ export default function OnboardingPage() {
 
   const loadQuiz = async () => {
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('No authentication token found. Please log in.');
+        router.push('/login');
+        return;
+      }
+
       // Check if already completed onboarding
       const profileResponse = await profileAPI.getProfile();
-      if (profileResponse.data.onboarding_completed) {
+      if (profileResponse.onboarding_completed) {
         // If topic already selected, go to dashboard, otherwise go to topic selection
-        if (profileResponse.data.preferred_topic) {
+        if (profileResponse.preferred_topic) {
           router.push('/dashboard');
         } else {
           router.push('/topic-selection');
@@ -33,7 +40,7 @@ export default function OnboardingPage() {
       }
 
       const response = await quizAPI.getOnboardingQuiz();
-      setQuestions(response.data);
+      setQuestions(response.slice(0, 20));
     } catch (error: any) {
       console.error('Failed to load quiz:', error);
       
@@ -75,7 +82,7 @@ export default function OnboardingPage() {
       }));
 
       const response = await quizAPI.submitOnboardingQuiz(formattedAnswers);
-      setResult(response.data);
+      setResult(response);
     } catch (error) {
       console.error('Failed to submit quiz:', error);
       alert('Failed to submit quiz. Please try again.');

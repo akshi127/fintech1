@@ -30,7 +30,7 @@ export default function ModulePage() {
   const loadModule = async () => {
     try {
       const levelsRes = await contentAPI.getLevels();
-      const levelData = levelsRes.data.find((l: any) => l.level === level);
+      const levelData = levelsRes.find((l: any) => l.level === level);
       const modData = levelData?.modules.find((m: any) => m.module === module);
 
       setModuleData(modData);
@@ -171,7 +171,7 @@ export default function ModulePage() {
 function LessonCard({ level, module, lesson, completed, router }: any) {
   return (
     <div
-      onClick={() => router.push(`/lesson/${level}/${module}/${lesson}`)}
+      onClick={() => router.push(`/learn/${level}/${module}/${lesson}`)}
       className="flex items-center justify-between p-4 border-2 border-gray-200 rounded-lg hover:border-primary-300 hover:bg-primary-50 cursor-pointer transition group"
     >
       <div className="flex items-center gap-4">
